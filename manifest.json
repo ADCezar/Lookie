@@ -1,0 +1,81 @@
+{
+  "manifest_version": 3,
+  "name": "Lookie",
+  "version": "2.0.0",
+  "description": "Minimalist multi-provider AI side-panel assistant for streaming chat, screen snipping, and safe Web IDE assistance.",
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "Lookie — AI Side-Panel Assistant",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png"
+    }
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
+    "https://openrouter.ai/*",
+    "https://api.groq.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "src/background/service_worker.js"
+  },
+  "commands": {
+    "toggle-chat": {
+      "suggested_key": {
+        "default": "Alt+X"
+      },
+      "description": "Toggle Lookie Side Chat"
+    },
+    "screen-snip": {
+      "suggested_key": {
+        "default": "Alt+A"
+      },
+      "description": "Capture screen region with Lookie"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/content/page_bridge.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/shared/config.js",
+        "src/shared/markdown.js",
+        "src/content/dom_agent.js",
+        "src/content/content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

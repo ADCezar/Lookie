@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Lookie — Visual Preview & Verification Harness</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #09090B;
+      color: #EDEDEF;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .popup-stage {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      gap: 14px;
+    }
+
+    #popup-frame {
+      width: 380px;
+      height: 675px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      background: #111113;
+      display: block;
+    }
+
+    .harness-banner {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #8A8A93;
+    }
+
+    .page-stage {
+      max-width: 720px;
+      margin: 48px 0 48px 56px;
+      padding-right: 430px;
+      display: none;
+    }
+
+    .page-stage h1 {
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin: 0 0 10px;
+    }
+
+    .page-stage p {
+      color: #A1A1AA;
+      line-height: 1.6;
+      margin: 0 0 20px;
+    }
+
+    .ide-card {
+      background: #18181B;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .ide-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: #8A8A93;
+    }
+
+    .ace_editor {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      background: #111113;
+      color: #EDEDEF;
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 140px;
+      white-space: pre-wrap;
+      outline: none;
+    }
+
+    .form-card {
+      margin-top: 18px;
+      background: #18181B;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-field label {
+      font-size: 11.5px;
+      color: #8A8A93;
+      font-weight: 500;
+    }
+
+    .form-input {
+      height: 34px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 7px;
+      background: #111113;
+      color: #EDEDEF;
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    textarea.form-input {
+      height: auto;
+      padding: 8px 10px;
+      resize: vertical;
+    }
+
+    .form-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      color: #EDEDEF;
+      cursor: pointer;
+    }
+
+    .form-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .form-btn {
+      height: 32px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 7px;
+      background: #F4F4F5;
+      color: #111113;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .form-status {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #34D399;
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+    }
+
+    .site-nav a {
+      color: #8A8A93;
+      text-decoration: none;
+    }
+
+    .form-fieldset {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px 10px 10px;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .form-fieldset legend {
+      padding: 0 6px;
+      font-size: 11px;
+      color: #8A8A93;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div id="popup-stage" class="popup-stage">
+    <iframe id="popup-frame" title="Lookie Popup Preview"></iframe>
+    <div id="harness-event-log" class="harness-banner">Harness ready</div>
+  </div>
+
+  <main id="page-stage" class="page-stage">
+    <nav class="site-nav" aria-label="Workspace navigation">
+      <a href="#docs">Docs</a>
+      <a href="#changelog">Changelog</a>
+      <a href="#status">Status</a>
+    </nav>
+    <h1>Binary Search — Algorithm Reference</h1>
+    <p id="selectable-paragraph">
+      Binary search halves a sorted search interval on every comparison, achieving logarithmic O(log n) time complexity with constant auxiliary space when written iteratively. Highlight any phrase in this paragraph to preview Lookie's floating selection bubble.
+    </p>
+    <div class="ide-card">
+      <div class="ide-head">
+        <span>Active Web IDE Sandbox (Ace Bridge Mock)</span>
+        <span id="ide-status">Ready</span>
+      </div>
+      <div id="mock-ace" class="ace_editor" contenteditable="false">def binary_search(nums, target):
+    lo, hi = 0, len(nums) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if nums[mid] == target:
+            return mid
+        # TODO: adjust bounds</div>
+    </div>
+
+    <section class="form-card" aria-label="Interactive Project Configuration">
+      <div class="ide-head" style="margin-bottom: 0;">
+        <span>Interactive Project Config Form (DOM Assist Target)</span>
+        <span id="form-status" class="form-status">Awaiting input</span>
+      </div>
+      <form id="cfg-form" onsubmit="return false;" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="cfg-project-name">Project Name</label>
+            <input id="cfg-project-name" class="form-input" type="text" placeholder="e.g. telemetry-service" />
+          </div>
+          <div class="form-field">
+            <label for="cfg-runtime">Runtime Environment</label>
+            <select id="cfg-runtime" class="form-input">
+              <option value="python-3.12">Python 3.12</option>
+              <option value="node-22">Node 22</option>
+              <option value="rust-1.84">Rust 1.84</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="cfg-org-id">Organization ID (Read-Only)</label>
+            <input id="cfg-org-id" class="form-input" type="text" value="org_acme_core" readonly />
+          </div>
+          <div class="form-field">
+            <label for="cfg-secret">Deploy Token (Sensitive Field)</label>
+            <input id="cfg-secret" class="form-input" type="password" value="hidden-local-pass" />
+          </div>
+        </div>
+        <fieldset class="form-fieldset">
+          <legend>Deployment Tier</legend>
+          <label class="form-check">
+            <input id="cfg-tier-std" type="radio" name="cfg-tier" value="Standard" checked />
+            <span>Standard</span>
+          </label>
+          <label class="form-check">
+            <input id="cfg-tier-ha" type="radio" name="cfg-tier" value="High Availability" />
+            <span>High Availability</span>
+          </label>
+        </fieldset>
+        <div class="form-field">
+          <label for="cfg-notes">Release Notes</label>
+          <textarea id="cfg-notes" class="form-input" rows="2" placeholder="Optional deployment notes"></textarea>
+        </div>
+        <div class="form-foot">
+          <label class="form-check">
+            <input id="cfg-ci-matrix" type="checkbox" />
+            <span>Enable CI Matrix</span>
+          </label>
+          <button id="cfg-submit" type="button" class="form-btn">Apply Config</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const view = params.get("view") || "popup";
+
+      const mockStore = {
+        enabled: true,
+        theme: "dark",
+        provider: "gemini",
+        apiKeys: {
+          gemini: "demo-key-placeholder-preview",
+          openai: "",
+          anthropic: "",
+          custom: ""
+        },
+        models: {
+          gemini: "gemini-4-hydrogen",
+          openai: "gpt-6.2-sol",
+          anthropic: "claude-sonnet-5-5",
+          custom: "qwen3-coder:8b"
+        },
+        fetchedModels: { gemini: [], openai: [], anthropic: [], custom: [] },
+        customModel: "",
+        customBaseUrl: "http://localhost:11434/v1",
+        useCodeExec: true,
+        persona: "coder",
+        detailLevel: "balanced",
+        showSelectionBubble: true,
+        customContext: "",
+        siteFilterMode: "all",
+        siteList: ""
+      };
+
+      const logEl = document.getElementById("harness-event-log");
+
+      window.__LOOKIE_MOCK_BRIDGE__ = {
+        loadSettings: async () => JSON.parse(JSON.stringify(mockStore)),
+        saveSettings: async (next) => {
+          Object.assign(mockStore, next);
+          logEl.textContent = "Saved settings (" + mockStore.provider + " / " + mockStore.theme + ")";
+        },
+        handleRuntime: async (msg, cfg) => {
+          if (msg.type === "TEST_CONNECTION") {
+            return { ok: true, latencyMs: 124, provider: cfg.provider };
+          }
+          if (msg.type === "LIST_MODELS") {
+            const p = cfg.provider || "gemini";
+            const liveSamples = {
+              gemini: [
+                { id: "gemini-4-hydrogen", label: "4 Hydrogen" },
+                { id: "gemini-4-neon", label: "4 Neon" },
+                { id: "gemini-4-carbon", label: "4 Carbon" },
+                { id: "gemini-4-argon", label: "4 Argon" }
+              ],
+              openai: [
+                { id: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
+                { id: "gpt-6.2-astra", label: "GPT-6.2 Astra" }
+              ],
+              anthropic: [
+                { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+                { id: "claude-opus-5-5", label: "Opus 5.5" }
+              ],
+              custom: [
+                { id: "qwen3-coder:8b", label: "qwen3-coder:8b" },
+                { id: "llama3.3:8b", label: "llama3.3:8b" }
+              ]
+            };
+            return { ok: true, models: liveSamples[p] || [] };
+          }
+          return { ok: true };
+        },
+        sendToTab: (msg) => {
+          logEl.textContent = "Dispatched tab action: " + msg.type;
+        }
+      };
+
+      if (view === "popup") {
+        const frame = document.getElementById("popup-frame");
+        frame.src = "../src/popup/popup.html";
+        frame.addEventListener("load", () => {
+          const resize = () => {
+            try {
+              const shell = frame.contentDocument.querySelector(".popup-shell");
+              const h = shell
+                ? Math.ceil(Math.max(shell.getBoundingClientRect().height, shell.scrollHeight))
+                : frame.contentDocument.documentElement.scrollHeight;
+              if (h > 400) frame.style.height = (h + 2) + "px";
+            } catch {}
+          };
+          resize();
+          setTimeout(resize, 80);
+          try {
+            const shell = frame.contentDocument.querySelector(".popup-shell");
+            if (shell && window.ResizeObserver) {
+              new ResizeObserver(resize).observe(shell);
+            }
+          } catch {}
+          new MutationObserver(resize).observe(frame.contentDocument.body, {
+            childList: true,
+            subtree: true,
+            attributes: true
+          });
+        });
+      } else {
+        document.getElementById("popup-stage").style.display = "none";
+        document.getElementById("page-stage").style.display = "block";
+
+        // Attach minimal Ace-compatible bridge onto #mock-ace
+        const aceDiv = document.getElementById("mock-ace");
+        let codeVal = aceDiv.textContent;
+        aceDiv.env = {
+          editor: {
+            getReadOnly: () => false,
+            getValue: () => codeVal,
+            getCursorPosition: () => ({ row: 6, column: 0 }),
+            session: {
+              insert: (_pos, txt) => {
+                codeVal = codeVal + "\n" + txt;
+                aceDiv.textContent = codeVal;
+                document.getElementById("ide-status").textContent = "Code inserted via Lookie";
+              }
+            }
+          }
+        };
+
+        // Form handler for Interactive Project Config Form
+        document.getElementById("cfg-submit").addEventListener("click", () => {
+          const pname = document.getElementById("cfg-project-name").value.trim() || "(unnamed)";
+          const runtime = document.getElementById("cfg-runtime").value;
+          const tier = document.querySelector('input[name="cfg-tier"]:checked')?.value || "Standard";
+          const ci = document.getElementById("cfg-ci-matrix").checked ? "CI on" : "CI off";
+          document.getElementById("form-status").textContent = `Configured: ${pname} · ${runtime} · ${tier} · ${ci}`;
+        });
+
+        window.__LOOKIE_TEST_OPEN_SHADOW__ = true;
+        window.__LOOKIE_MOCK_STREAM__ = ({ messages, signal, onChunk, onDone }) => {
+          const lastMsg = messages[messages.length - 1]?.text || "";
+          const lower = lastMsg.toLowerCase();
+
+          let reply;
+          if (lastMsg.includes("[Interactive DOM Map") && (lower.includes("fill") || lower.includes("config") || lower.includes("assist"))) {
+            const findRef = (labelText) => {
+              const escaped = labelText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+              const m = lastMsg.match(new RegExp(`\\[(\\d+)\\]\\s+\\S+\\s+"[^"]*${escaped}[^"]*"`, "i"));
+              return m ? Number(m[1]) : null;
+            };
+            const planned = [];
+            const rName = findRef("Project Name");
+            const rRuntime = findRef("Runtime Environment");
+            const rTierHa = findRef("High Availability");
+            const rCi = findRef("Enable CI Matrix");
+            const rNotes = findRef("Release Notes");
+            const rSubmit = findRef("Apply Config");
+            if (rName) planned.push({ action: "fill", ref: rName, value: "lookie-telemetry-edge", label: "Project Name" });
+            if (rRuntime) planned.push({ action: "select", ref: rRuntime, value: "Rust 1.84", label: "Runtime Environment" });
+            if (rTierHa) planned.push({ action: "check", ref: rTierHa, value: true, label: "Deployment Tier: High Availability" });
+            if (rCi) planned.push({ action: "check", ref: rCi, value: true, label: "Enable CI Matrix" });
+            if (rNotes) planned.push({ action: "fill", ref: rNotes, value: "Staging rollout validated cleanly.", label: "Release Notes" });
+            if (rSubmit) planned.push({ action: "click", ref: rSubmit, label: "Apply Config" });
+
+            reply = [
+              "I detected the **Project Config** form on this page (excluding sensitive password fields and respecting read-only fields).\n\n",
+              "Review the proposed steps below and click **Preview** or **Apply all**:\n\n",
+              "```lookie-actions\n",
+              JSON.stringify(planned, null, 2),
+              "\n```"
+            ];
+          } else if (lower.includes("recurrence") || lower.includes("math") || lower.includes("latex") || lower.includes("table")) {
+            reply = [
+              "#### Binary Search Recurrence\n\n",
+              "Halving an interval of size $n$ at each step satisfies $T(1) = O(1)$ and:\n\n",
+              "$$T(n) = T\\left(\\frac{n}{2}\\right) + c = c \\sum_{k=0}^{\\log_2 n} 1 = \\Theta(\\log n)$$\n\n",
+              "---\n\n",
+              "| Strategy | Time | Auxiliary Space |\n",
+              "| :--- | :--- | :--- |\n",
+              "| Iterative | $O(\\log n)$ | $O(1)$ |\n",
+              "| Recursive | $O(\\log n)$ | $O(\\log n)$ |\n",
+              "| Linear Scan | $O(n)$ | $O(1)$ |\n"
+            ];
+          } else if (lower.includes("binary") || lower.includes("code") || lower.includes("review")) {
+            reply = [
+              "### Iterative Binary Search Fix\n\n",
+              "Adjust `lo` and `hi` cleanly around `mid` so the loop terminates in **O(log n)** steps:\n\n",
+              "```python\n",
+              "        if nums[mid] < target:\n",
+              "            lo = mid + 1\n",
+              "        else:\n",
+              "            hi = mid - 1\n",
+              "    return -1\n",
+              "```\n\n",
+              "- Handles empty arrays safely (`lo > hi` exits immediately).\n",
+              "- Zero recursion stack overhead."
+            ];
+          } else {
+            reply = [
+              "Here is a concise summary of the current section:\n\n",
+              "- Binary search inspects the midpoint of a sorted slice per iteration.\n",
+              "- Iterative implementations use **O(1)** extra memory and avoid stack growth."
+            ];
+          }
+
+          let idx = 0;
+          const timer = setInterval(() => {
+            if (signal?.aborted) {
+              clearInterval(timer);
+              return;
+            }
+            if (idx >= reply.length) {
+              clearInterval(timer);
+              onDone();
+              return;
+            }
+            onChunk(reply[idx++]);
+          }, 35);
+        };
+
+        const loadScript = (src) =>
+          new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = src;
+            s.onload = resolve;
+            s.onerror = reject;
+            document.body.appendChild(s);
+          });
+
+        loadScript("../src/shared/config.js")
+          .then(() => loadScript("../src/shared/markdown.js"))
+          .then(() => loadScript("../src/content/dom_agent.js"))
+          .then(() => loadScript("../src/content/page_bridge.js"))
+          .then(() => loadScript("../src/content/content.js"))
+          .then(() => window.__LOOKIE_DEBUG__.ready())
+          .then(() => {
+            window.__LOOKIE_DEBUG__.openDrawer();
+            if (window.__LOOKIE_DEBUG__.getMessageCount() === 0) {
+              window.__LOOKIE_DEBUG__.sendUserMessage("Review the binary search loop bounds and provide the remaining Python code.");
+            }
+          });
+      }
+    })();
+  </script>
+</body>
+</html>

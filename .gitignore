@@ -1,0 +1,19 @@
+# OS & editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# Python / tests
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Temporary exports & logs
+*.log
+tmp/
+.env
+*.local
