@@ -164,6 +164,30 @@ const downgraded = C.resolveReasoningLevel({
 });
 assert.strictEqual(downgraded, "high");
 
+assert.deepStrictEqual(Array.from(C.parseModelVersion("gemini-4.5-hydrogen")), [4, 5]);
+assert.deepStrictEqual(Array.from(C.parseModelVersion("gemini-5-neon")), [5, 0]);
+assert.deepStrictEqual(Array.from(C.parseModelVersion("gpt-7.1-sol")), [7, 1]);
+assert.deepStrictEqual(Array.from(C.parseModelVersion("claude-sonnet-6-0")), [6, 0]);
+
+const futureCfg = C.mergeSettings({
+  fetchedModels: {
+    gemini: [
+      { id: "gemini-4.5-hydrogen", label: "4.5 Hydrogen" },
+      { id: "gemini-5-neon", label: "5 Neon" },
+      { id: "gemini-future-experimental", label: "Future Exp", thinking: true }
+    ]
+  }
+});
+const mergedGemini = C.getModelsForProvider(futureCfg, "gemini");
+assert.strictEqual(mergedGemini[0].id, "gemini-5-neon");
+assert.strictEqual(mergedGemini[1].id, "gemini-4.5-hydrogen");
+
+assert.ok(C.getReasoningSupport("gemini", "gemini-4.5-hydrogen", futureCfg).levels.includes("xhigh"));
+assert.ok(C.getReasoningSupport("gemini", "gemini-5-neon", futureCfg).levels.includes("xhigh"));
+assert.ok(C.getReasoningSupport("openai", "gpt-7-sol").levels.includes("xhigh"));
+assert.ok(C.getReasoningSupport("anthropic", "claude-sonnet-6-0").levels.includes("xhigh"));
+assert.strictEqual(C.getReasoningSupport("gemini", "gemini-future-experimental", futureCfg).supported, true);
+
 console.log("NODE_CONFIG_OK");
 """
         proc = subprocess.run([node_bin, "-e", script], cwd=REPO, capture_output=True, text=True, check=True)

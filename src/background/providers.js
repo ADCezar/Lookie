@@ -139,7 +139,7 @@
     return images;
   }
 
-  function buildGeminiPayload(cfg, model, messages, pageMeta) {
+  function buildGeminiPayload(cfg, model, messages, pageMeta, options) {
     const C = cfgHelper();
     const contents = [];
 
@@ -160,10 +160,12 @@
       }
     }
 
-    const support = C.getReasoningSupport("gemini", model);
+    const support = C.getReasoningSupport("gemini", model, cfg);
     const level = C.resolveReasoningLevel(cfg, model);
     let generationConfig;
-    if (support.supported) {
+    if (options?.omitThinking) {
+      generationConfig = {};
+    } else if (support.supported) {
       generationConfig = level !== "auto"
         ? { thinkingConfig: { thinkingLevel: level } }
         : {};
@@ -187,20 +189,38 @@
 
   async function streamGemini({ cfg, model, apiKey, messages, pageMeta, signal, onChunk }) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+    const payload = buildGeminiPayload(cfg, model, messages, pageMeta);
     const guard = linkAbortSignal(signal, 180000, 90000);
     try {
-      const response = await fetch(url, {
+      let response = await fetch(url, {
         method: "POST",
         signal: guard.signal,
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey
         },
-        body: JSON.stringify(buildGeminiPayload(cfg, model, messages, pageMeta))
+        body: JSON.stringify(payload)
       });
 
       if (!response.ok) {
-        throw new Error(await readErrorMessage(response));
+        const errMsg = await readErrorMessage(response);
+        if (response.status === 400 && payload.generationConfig?.thinkingConfig && /thinking/i.test(errMsg)) {
+          const fallbackPayload = buildGeminiPayload(cfg, model, messages, pageMeta, { omitThinking: true });
+          response = await fetch(url, {
+            method: "POST",
+            signal: guard.signal,
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey
+            },
+            body: JSON.stringify(fallbackPayload)
+          });
+          if (!response.ok) {
+            throw new Error(await readErrorMessage(response));
+          }
+        } else {
+          throw new Error(errMsg);
+        }
       }
 
       await iterateSseEvents(response, (raw) => {
@@ -458,23 +478,55 @@
       return { ok: false, models: [], error: "Enter an API key first to sync live models." };
     }
 
+    const sortByVersionDesc = (list) => {
+      return list.sort((a, b) => {
+        const [aMaj, aMin] = C.parseModelVersion(a.id);
+        const [bMaj, bMin] = C.parseModelVersion(b.id);
+        if (bMaj !== aMaj) return bMaj - aMaj;
+        if (bMin !== aMin) return bMin - aMin;
+        return a.id.localeCompare(b.id);
+      });
+    };
+
     const guard = linkAbortSignal(null, 15000);
     try {
       if (provider === "gemini") {
-        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", {
-          signal: guard.signal,
-          headers: { "x-goog-api-key": apiKey }
-        });
-        if (!res.ok) return { ok: false, models: [], error: await readErrorMessage(res) };
-        const data = await res.json();
-        const models = (data?.models || [])
-          .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
-          .map((m) => {
-            const id = String(m.name || "").replace(/^models\//, "");
-            return { id, label: m.displayName ? `${m.displayName} (${id})` : id };
-          })
-          .filter((m) => m.id && !m.id.includes("embedding"));
-        return { ok: true, models };
+        const excludedRe = /(embedding|imagen|veo|tts|audio|robotics|aqa|-live-|vision-001|gecko|bison)/i;
+        const collected = [];
+        const seen = new Set();
+        let pageToken = "";
+
+        for (let page = 0; page < 3; page++) {
+          const qs = pageToken
+            ? `pageSize=100&pageToken=${encodeURIComponent(pageToken)}`
+            : "pageSize=100";
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?${qs}`, {
+            signal: guard.signal,
+            headers: { "x-goog-api-key": apiKey }
+          });
+          if (!res.ok) return { ok: false, models: [], error: await readErrorMessage(res) };
+          const data = await res.json();
+          for (const m of data?.models || []) {
+            if (!Array.isArray(m.supportedGenerationMethods) || !m.supportedGenerationMethods.includes("generateContent")) {
+              continue;
+            }
+            const id = String(m.name || "").replace(/^models\//, "").trim();
+            if (!id || seen.has(id) || excludedRe.test(id)) continue;
+            seen.add(id);
+            const item = {
+              id,
+              label: m.displayName ? `${m.displayName} (${id})` : id
+            };
+            if (typeof m.thinking === "boolean") {
+              item.thinking = m.thinking;
+            }
+            collected.push(item);
+          }
+          pageToken = data?.nextPageToken || "";
+          if (!pageToken) break;
+        }
+
+        return { ok: true, models: sortByVersionDesc(collected).slice(0, 60) };
       }
 
       if (provider === "anthropic") {
@@ -491,7 +543,7 @@
         const models = (data?.data || [])
           .map((m) => ({ id: m.id, label: m.display_name || m.id }))
           .filter((m) => m.id);
-        return { ok: true, models };
+        return { ok: true, models: sortByVersionDesc(models).slice(0, 60) };
       }
 
       const baseUrl = provider === "openai" ? "https://api.openai.com/v1" : C.resolveBaseUrl(cfg);
@@ -506,16 +558,19 @@
       if (!res.ok) return { ok: false, models: [], error: await readErrorMessage(res) };
       const data = await res.json();
       const rawList = Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : [];
-      const models = rawList
+      const openaiNoiseRe = /(realtime|audio|transcribe|tts|search|image|instruct|embedding|moderation)/i;
+      let models = rawList
         .map((m) => {
           const id = String(m.id || m.name || "").trim();
           const label = String(m.name && m.name !== id ? `${m.name}` : id);
           return { id, label };
         })
         .filter((m) => m.id)
-        .filter((m) => provider !== "openai" || /^(gpt-|o[1-9]|chatgpt-)/.test(m.id))
-        .slice(0, 60);
-      return { ok: true, models };
+        .filter((m) => provider !== "openai" || (/^(gpt-|o[1-9]|chatgpt-)/.test(m.id) && !openaiNoiseRe.test(m.id)));
+      if (provider === "openai") {
+        models = sortByVersionDesc(models);
+      }
+      return { ok: true, models: models.slice(0, 60) };
     } catch (err) {
       return { ok: false, models: [], error: err?.message || "Failed to fetch model list." };
     } finally {

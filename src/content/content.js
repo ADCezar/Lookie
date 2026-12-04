@@ -2459,7 +2459,7 @@
   function syncTuningPills() {
     detailPill.setValue(settings.detailLevel);
     const activeModel = C.resolveActiveModel(settings);
-    const support = C.getReasoningSupport(settings.provider, activeModel);
+    const support = C.getReasoningSupport(settings.provider, activeModel, settings);
     if (!support.supported || !support.levels.length) {
       reasoningPill.wrap.classList.add("hidden");
       return;
@@ -3347,6 +3347,9 @@
     syncModelControls();
     syncContextPills();
     renderThread();
+    if (hasExtensionRuntime()) {
+      chrome.runtime.sendMessage({ type: "AUTO_SYNC_MODELS", provider: settings.provider }).catch(() => {});
+    }
     if (!chatInitDone) {
       chatInitPromise.then(() => {
         if (drawerOpen) renderThread();

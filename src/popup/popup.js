@@ -191,7 +191,7 @@
 
   function populateReasoningDropdown() {
     const activeModel = C.resolveActiveModel(state);
-    const support = C.getReasoningSupport(state.provider, activeModel);
+    const support = C.getReasoningSupport(state.provider, activeModel, state);
 
     while (els.selectReasoning.firstChild) {
       els.selectReasoning.removeChild(els.selectReasoning.firstChild);
@@ -353,6 +353,32 @@
     sendToCurrentTab({ type: "START_SNIP" });
   });
 
+  async function maybeAutoSyncActiveProvider() {
+    if (!hasChromeExt()) return;
+    const requestedProvider = state.provider;
+    try {
+      const res = await sendRuntime({ type: "AUTO_SYNC_MODELS", provider: requestedProvider });
+      if (res?.synced && res.settings) {
+        state.fetchedModels = {
+          ...(state.fetchedModels || {}),
+          [requestedProvider]: res.settings.fetchedModels?.[requestedProvider] || []
+        };
+        state.modelSyncAt = {
+          ...(state.modelSyncAt || {}),
+          [requestedProvider]: res.settings.modelSyncAt?.[requestedProvider] || Date.now()
+        };
+        if (state.provider === requestedProvider) {
+          populateModelsDropdown();
+          if (els.connStatus.textContent === "Not tested yet") {
+            setConnStatus(`Auto-synced ${res.count} models`, "ok");
+          }
+        }
+      }
+    } catch {
+      // Ignore silent auto-sync errors
+    }
+  }
+
   els.providerBar.addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-provider]");
     if (!btn) return;
@@ -360,6 +386,7 @@
     state.provider = btn.getAttribute("data-provider");
     setConnStatus("Not tested yet", "");
     renderUI();
+    maybeAutoSyncActiveProvider();
   });
 
   els.btnToggleKey.addEventListener("click", () => {
@@ -430,6 +457,7 @@
       const res = await sendRuntime({ type: "LIST_MODELS", settings: state });
       if (res?.ok && Array.isArray(res.models) && res.models.length) {
         state.fetchedModels[state.provider] = res.models;
+        state.modelSyncAt = { ...(state.modelSyncAt || {}), [state.provider]: Date.now() };
         populateModelsDropdown();
         await storageSet(state);
         setConnStatus(`Synced ${res.models.length} models`, "ok");
@@ -495,6 +523,7 @@
   async function init() {
     state = await storageGet();
     renderUI();
+    maybeAutoSyncActiveProvider();
   }
 
   init();

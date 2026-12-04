@@ -5,6 +5,8 @@
 importScripts("../shared/config.js", "./providers.js");
 
 const STORAGE_KEY = "lookie_settings";
+const MODEL_SYNC_TTL_MS = 24 * 60 * 60 * 1000;
+const syncInFlight = new Map();
 
 async function loadSettings() {
   const raw = await chrome.storage.local.get(STORAGE_KEY);
@@ -20,12 +22,60 @@ async function saveSettings(partial) {
     apiKeys: patch.apiKeys ? { ...current.apiKeys, ...patch.apiKeys } : current.apiKeys,
     models: patch.models ? { ...current.models, ...patch.models } : current.models,
     fetchedModels: patch.fetchedModels ? { ...current.fetchedModels, ...patch.fetchedModels } : current.fetchedModels,
+    modelSyncAt: patch.modelSyncAt ? { ...current.modelSyncAt, ...patch.modelSyncAt } : current.modelSyncAt,
     reasoningByModel: patch.reasoningByModel ? { ...current.reasoningByModel, ...patch.reasoningByModel } : current.reasoningByModel
   };
   const next = globalThis.LookieConfig.mergeSettings(mergedRaw);
   await chrome.storage.local.set({ [STORAGE_KEY]: next });
   await syncBadge(next.enabled);
   return next;
+}
+
+async function autoSyncModelsIfStale(targetProvider, force = false) {
+  const C = globalThis.LookieConfig;
+  const cfg = await loadSettings();
+  const pid = targetProvider && C.PROVIDERS[targetProvider] ? targetProvider : C.resolveProvider(cfg);
+
+  if (pid !== "custom" && !cfg.apiKeys[pid]?.trim()) {
+    return { ok: false, skipped: true, synced: false };
+  }
+  if (pid === "custom" && !cfg.apiKeys.custom?.trim() && !C.isLocalhostUrl(cfg.customBaseUrl)) {
+    return { ok: false, skipped: true, synced: false };
+  }
+
+  const last = cfg.modelSyncAt?.[pid] || 0;
+  if (!force && Date.now() - last < MODEL_SYNC_TTL_MS) {
+    return { ok: true, skipped: true, synced: false };
+  }
+
+  if (syncInFlight.has(pid)) {
+    return syncInFlight.get(pid);
+  }
+
+  const task = (async () => {
+    try {
+      const res = await globalThis.LookieProviders.listProviderModels({ ...cfg, provider: pid });
+      if (res?.ok && Array.isArray(res.models) && res.models.length) {
+        const prevIds = (cfg.fetchedModels?.[pid] || []).map((m) => m.id).join("\n");
+        const nextIds = res.models.map((m) => m.id).join("\n");
+        const changed = prevIds !== nextIds;
+        const updated = await saveSettings({
+          fetchedModels: { [pid]: res.models },
+          modelSyncAt: { [pid]: Date.now() }
+        });
+        if (changed) {
+          await broadcastSettings(updated);
+        }
+        return { ok: true, synced: true, changed, count: res.models.length, settings: updated };
+      }
+      return { ok: false, synced: false, error: res?.error || "Sync unavailable" };
+    } finally {
+      syncInFlight.delete(pid);
+    }
+  })();
+
+  syncInFlight.set(pid, task);
+  return task;
 }
 
 async function broadcastSettings(cfg) {
@@ -88,6 +138,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.runtime.onStartup.addListener(async () => {
   const cfg = await loadSettings();
   await syncBadge(cfg.enabled);
+  autoSyncModelsIfStale().catch(() => {});
 });
 
 chrome.commands.onCommand.addListener(async (command) => {
@@ -271,6 +322,13 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
     globalThis.LookieProviders.listProviderModels(req.settings || {})
       .then((result) => sendResponse(result))
       .catch((err) => sendResponse({ ok: false, models: [], error: err?.message || "Model list failed." }));
+    return true;
+  }
+
+  if (req.type === "AUTO_SYNC_MODELS") {
+    autoSyncModelsIfStale(req.provider, Boolean(req.force))
+      .then((result) => sendResponse(result))
+      .catch((err) => sendResponse({ ok: false, synced: false, error: err?.message || "Auto-sync failed." }));
     return true;
   }
 

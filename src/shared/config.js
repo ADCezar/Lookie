@@ -167,6 +167,12 @@
       anthropic: [],
       custom: []
     },
+    modelSyncAt: {
+      gemini: 0,
+      openai: 0,
+      anthropic: 0,
+      custom: 0
+    },
     customModel: "",
     customBaseUrl: "http://localhost:11434/v1",
     useCodeExec: true,
@@ -221,10 +227,14 @@
         const id = typeof item === "string" ? item.trim() : String(item?.id || "").trim();
         if (!id || seen.has(id)) continue;
         seen.add(id);
-        out.push({
+        const entry = {
           id,
           label: typeof item === "object" && item?.label ? String(item.label).trim() : id
-        });
+        };
+        if (typeof item === "object" && typeof item?.thinking === "boolean") {
+          entry.thinking = item.thinking;
+        }
+        out.push(entry);
       }
       return out.slice(0, 60);
     };
@@ -234,6 +244,13 @@
       openai: normalizeList(src.fetchedModels?.openai),
       anthropic: normalizeList(src.fetchedModels?.anthropic),
       custom: normalizeList(src.fetchedModels?.custom)
+    };
+
+    const modelSyncAt = {
+      gemini: Number(src.modelSyncAt?.gemini) || 0,
+      openai: Number(src.modelSyncAt?.openai) || 0,
+      anthropic: Number(src.modelSyncAt?.anthropic) || 0,
+      custom: Number(src.modelSyncAt?.custom) || 0
     };
 
     const customBaseUrl = typeof src.customBaseUrl === "string" && src.customBaseUrl.trim()
@@ -257,6 +274,7 @@
       apiKeys,
       models,
       fetchedModels,
+      modelSyncAt,
       customModel: typeof src.customModel === "string" ? src.customModel.trim() : "",
       customBaseUrl,
       useCodeExec: src.useCodeExec !== false,
@@ -273,26 +291,77 @@
     };
   }
 
+  function parseModelVersion(modelId) {
+    const s = String(modelId || "").toLowerCase();
+    let m = s.match(/gemini-(\d+)(?:\.(\d+))?/);
+    if (m) return [Number(m[1]), Number(m[2] || 0)];
+    m = s.match(/gpt-(\d+)(?:\.(\d+))?/);
+    if (m) return [Number(m[1]), Number(m[2] || 0)];
+    m = s.match(/(?:^|\/)o(\d+)(?:\.(\d+))?/);
+    if (m) return [Number(m[1]), Number(m[2] || 0)];
+    m = s.match(/claude-(?:[a-z]+-)?(\d+)(?:[.-](\d+))?/);
+    if (m) return [Number(m[1]), Number(m[2] || 0)];
+    return [0, 0];
+  }
+
+  function compareVersionsDesc(aId, bId) {
+    const [aMaj, aMin] = parseModelVersion(aId);
+    const [bMaj, bMin] = parseModelVersion(bId);
+    if (bMaj !== aMaj) return bMaj - aMaj;
+    if (bMin !== aMin) return bMin - aMin;
+    return String(aId).localeCompare(String(bId));
+  }
+
   function getModelsForProvider(cfg, providerId) {
     const pid = providerId || resolveProvider(cfg);
     const meta = PROVIDERS[pid] || PROVIDERS.gemini;
-    const merged = [];
     const seen = new Set();
+    const presetItems = [];
+    let maxMajor = 0;
+    let maxMinor = 0;
 
-    const fetched = Array.isArray(cfg?.fetchedModels?.[pid]) ? cfg.fetchedModels[pid] : [];
     for (const m of meta.models) {
-      if (!seen.has(m.id)) {
-        seen.add(m.id);
-        merged.push({ id: m.id, label: m.label, source: "preset" });
+      if (seen.has(m.id)) continue;
+      seen.add(m.id);
+      presetItems.push({ id: m.id, label: m.label, source: "preset" });
+      if (pid !== "custom") {
+        const [maj, min] = parseModelVersion(m.id);
+        if (maj > maxMajor || (maj === maxMajor && min > maxMinor)) {
+          maxMajor = maj;
+          maxMinor = min;
+        }
       }
     }
+
+    const fetched = Array.isArray(cfg?.fetchedModels?.[pid]) ? cfg.fetchedModels[pid] : [];
+    const newerLive = [];
+    const otherLive = [];
     for (const f of fetched) {
-      const id = String(f.id || "").trim();
+      const id = String(f?.id || "").trim();
       if (!id || seen.has(id)) continue;
       seen.add(id);
-      merged.push({ id, label: f.label || id, source: "live" });
+      const item = {
+        id,
+        label: f.label || id,
+        source: "live",
+        ...(typeof f.thinking === "boolean" ? { thinking: f.thinking } : {})
+      };
+      if (pid !== "custom") {
+        const [maj, min] = parseModelVersion(id);
+        if (maj > maxMajor || (maj === maxMajor && min > maxMinor)) {
+          newerLive.push(item);
+          continue;
+        }
+      }
+      otherLive.push(item);
     }
-    return merged;
+
+    if (pid !== "custom") {
+      newerLive.sort((a, b) => compareVersionsDesc(a.id, b.id));
+      otherLive.sort((a, b) => compareVersionsDesc(a.id, b.id));
+    }
+
+    return [...newerLive, ...presetItems, ...otherLive];
   }
 
   function resolveActiveModel(cfg) {
@@ -309,32 +378,45 @@
     return typeof cfg?.apiKeys?.[p] === "string" ? cfg.apiKeys[p].trim() : "";
   }
 
-  function getReasoningSupport(provider, modelId) {
+  function getReasoningSupport(provider, modelId, cfg) {
     const p = String(provider || "").toLowerCase();
     const m = String(modelId || "").trim();
+    const fetchedEntry = Array.isArray(cfg?.fetchedModels?.[p])
+      ? cfg.fetchedModels[p].find((item) => item?.id === m)
+      : null;
+
     if (p === "gemini") {
-      if (/^gemini-4-(neon|hydrogen)/i.test(m)) {
+      const [major, minor] = parseModelVersion(m);
+      if (major >= 5) {
         return { supported: true, levels: ["auto", "low", "medium", "high", "xhigh"] };
       }
-      if (/^gemini-4/i.test(m)) {
+      if (major === 4) {
+        if (minor > 0 || /(neon|hydrogen)/i.test(m)) {
+          return { supported: true, levels: ["auto", "low", "medium", "high", "xhigh"] };
+        }
         return { supported: true, levels: ["auto", "low", "medium", "high"] };
       }
       if (/^(gemini-3\.5-flash-lite|gemini-3\.6-flash|gemini-3-flash-preview|gemini-3\.1-flash-lite)/i.test(m)) {
         return { supported: true, levels: ["auto", "minimal", "low", "medium", "high"] };
       }
-      if (/^(gemini-3|gemini-2\.5)/i.test(m)) {
+      if (major === 3 || (major === 2 && minor >= 5)) {
+        return { supported: true, levels: ["auto", "low", "medium", "high"] };
+      }
+      if (fetchedEntry?.thinking === true) {
         return { supported: true, levels: ["auto", "low", "medium", "high"] };
       }
       return { supported: false, levels: [] };
     }
     if (p === "openai") {
-      if (/^(gpt-6|o[1-9])/i.test(m)) {
+      const [major] = parseModelVersion(m);
+      if ((/^gpt-/i.test(m) && major >= 6) || /^o[1-9]/i.test(m)) {
         return { supported: true, levels: ["auto", "low", "medium", "high", "xhigh"] };
       }
       return { supported: false, levels: [] };
     }
     if (p === "anthropic") {
-      if (/^claude-.*5-5/i.test(m)) {
+      const [major, minor] = parseModelVersion(m);
+      if (major > 5 || (major === 5 && minor >= 5)) {
         return { supported: true, levels: ["auto", "low", "medium", "high", "xhigh"] };
       }
       return { supported: false, levels: [] };
@@ -345,7 +427,7 @@
   function resolveReasoningLevel(cfg, modelId) {
     const p = resolveProvider(cfg);
     const activeModel = modelId || resolveActiveModel(cfg);
-    const support = getReasoningSupport(p, activeModel);
+    const support = getReasoningSupport(p, activeModel, cfg);
     if (!support.supported || !support.levels.length) return "auto";
 
     const raw = cfg?.reasoningByModel?.[activeModel] || cfg?.reasoningLevel || "medium";
@@ -444,6 +526,7 @@
     getModelsForProvider,
     resolveActiveModel,
     resolveApiKey,
+    parseModelVersion,
     getReasoningSupport,
     resolveReasoningLevel,
     resolveBaseUrl,
