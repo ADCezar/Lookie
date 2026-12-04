@@ -82,18 +82,17 @@
       await mock.saveSettings(clean);
       return clean;
     }
-    if (hasChromeExt() && chrome.storage?.local) {
-      await chrome.storage.local.set({ [STORAGE_KEY]: clean });
+    if (hasChromeExt()) {
       try {
-        await chrome.runtime.sendMessage({ type: "SET_ENABLED", enabled: clean.enabled });
-      } catch {
-        // Ignore if worker waking up
-      }
-      const tabs = await chrome.tabs.query({});
-      for (const tab of tabs) {
-        if (tab.id) {
-          chrome.tabs.sendMessage(tab.id, { type: "SETTINGS_UPDATED", settings: clean }).catch(() => {});
+        const res = await chrome.runtime.sendMessage({ type: "UPDATE_SETTINGS", settings: clean });
+        if (res?.ok && res.settings) {
+          return C.mergeSettings(res.settings);
         }
+      } catch {
+        // Fallback to direct local storage write if worker is waking up
+      }
+      if (chrome.storage?.local) {
+        await chrome.storage.local.set({ [STORAGE_KEY]: clean });
       }
     }
     return clean;
@@ -239,7 +238,9 @@
 
     // Providers
     els.providerBar.querySelectorAll(".seg-btn").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-provider") === state.provider);
+      const isSelected = btn.getAttribute("data-provider") === state.provider;
+      btn.classList.toggle("active", isSelected);
+      btn.setAttribute("aria-pressed", String(isSelected));
     });
     refreshProviderDots();
 
@@ -273,7 +274,9 @@
 
     // Behavior
     els.personaBar.querySelectorAll(".seg-btn").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-persona") === state.persona);
+      const isSelected = btn.getAttribute("data-persona") === state.persona;
+      btn.classList.toggle("active", isSelected);
+      btn.setAttribute("aria-checked", String(isSelected));
     });
     els.selectDetail.value = state.detailLevel;
     els.toggleBubble.checked = state.showSelectionBubble;
@@ -304,15 +307,28 @@
   }
 
   async function ensureCustomOriginPermission() {
-    if (state.provider !== "custom" || !hasChromeExt() || !chrome.permissions) return true;
+    if (state.provider !== "custom") return { ok: true };
     const base = C.resolveBaseUrl(state);
+    let parsed;
     try {
-      const origin = new URL(base).origin + "/*";
-      const already = await chrome.permissions.contains({ origins: [origin] });
-      if (already) return true;
-      return await chrome.permissions.request({ origins: [origin] });
+      parsed = new URL(base);
     } catch {
-      return true;
+      return { ok: false, invalidUrl: true, error: "Invalid Base URL (use http:// or https://)" };
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return { ok: false, invalidUrl: true, error: "Invalid Base URL (use http:// or https://)" };
+    }
+    if (!hasChromeExt() || !chrome.permissions) return { ok: true };
+    try {
+      const origin = parsed.origin + "/*";
+      const already = await chrome.permissions.contains({ origins: [origin] });
+      if (already) return { ok: true };
+      const granted = await chrome.permissions.request({ origins: [origin] });
+      return granted
+        ? { ok: true }
+        : { ok: false, invalidUrl: false, error: "Host permission required for custom URL" };
+    } catch {
+      return { ok: false, invalidUrl: false, error: "Host permission required for custom URL" };
     }
   }
 
@@ -403,7 +419,11 @@
 
   els.btnSyncModels.addEventListener("click", async () => {
     captureCurrentInputs();
-    await ensureCustomOriginPermission();
+    const perm = await ensureCustomOriginPermission();
+    if (!perm.ok) {
+      setConnStatus(perm.error, "err");
+      return;
+    }
     els.btnSyncModels.classList.add("spinning");
     setConnStatus("Syncing models...", "");
     try {
@@ -423,7 +443,11 @@
 
   els.btnTestConn.addEventListener("click", async () => {
     captureCurrentInputs();
-    await ensureCustomOriginPermission();
+    const perm = await ensureCustomOriginPermission();
+    if (!perm.ok) {
+      setConnStatus(perm.error, "err");
+      return;
+    }
     els.btnTestConn.disabled = true;
     setConnStatus("Testing...", "");
     try {
@@ -443,15 +467,24 @@
     if (!btn) return;
     state.persona = btn.getAttribute("data-persona");
     els.personaBar.querySelectorAll(".seg-btn").forEach((item) => {
-      item.classList.toggle("active", item === btn);
+      const isSelected = item === btn;
+      item.classList.toggle("active", isSelected);
+      item.setAttribute("aria-checked", String(isSelected));
     });
   });
 
   els.btnSave.addEventListener("click", async () => {
     captureCurrentInputs();
-    await ensureCustomOriginPermission();
+    const perm = await ensureCustomOriginPermission();
+    if (!perm.ok && perm.invalidUrl) {
+      setConnStatus(perm.error, "err");
+      return;
+    }
     state = await storageSet(state);
     refreshProviderDots();
+    if (!perm.ok) {
+      setConnStatus(perm.error, "warn");
+    }
     els.btnSave.textContent = "Settings saved";
     if (statusResetTimer) clearTimeout(statusResetTimer);
     statusResetTimer = setTimeout(() => {

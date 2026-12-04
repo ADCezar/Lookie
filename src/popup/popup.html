@@ -70,19 +70,19 @@
 
     <!-- Provider Selector -->
     <nav class="segmented provider-bar" id="provider-bar" aria-label="AI provider">
-      <button type="button" class="seg-btn active" data-provider="gemini">
+      <button type="button" class="seg-btn active" data-provider="gemini" aria-pressed="true">
         <span class="status-dot" data-dot="gemini"></span>
         <span>Gemini</span>
       </button>
-      <button type="button" class="seg-btn" data-provider="openai">
+      <button type="button" class="seg-btn" data-provider="openai" aria-pressed="false">
         <span class="status-dot" data-dot="openai"></span>
         <span>OpenAI</span>
       </button>
-      <button type="button" class="seg-btn" data-provider="anthropic">
+      <button type="button" class="seg-btn" data-provider="anthropic" aria-pressed="false">
         <span class="status-dot" data-dot="anthropic"></span>
         <span>Claude</span>
       </button>
-      <button type="button" class="seg-btn" data-provider="custom">
+      <button type="button" class="seg-btn" data-provider="custom" aria-pressed="false">
         <span class="status-dot" data-dot="custom"></span>
         <span>Custom</span>
       </button>
@@ -196,7 +196,7 @@
           </svg>
           <span>Test connection</span>
         </button>
-        <span id="conn-status" class="conn-status mono">Not tested yet</span>
+        <span id="conn-status" class="conn-status mono" role="status" aria-live="polite">Not tested yet</span>
       </div>
     </section>
 
@@ -207,10 +207,10 @@
       <div class="field-group">
         <span class="field-label">Assistant persona</span>
         <div class="segmented persona-bar" id="persona-bar" role="radiogroup" aria-label="Assistant persona">
-          <button type="button" class="seg-btn" data-persona="balanced">Balanced</button>
-          <button type="button" class="seg-btn active" data-persona="coder">&lt;/&gt; Code</button>
-          <button type="button" class="seg-btn" data-persona="tutor">Tutor</button>
-          <button type="button" class="seg-btn" data-persona="brief">Brief</button>
+          <button type="button" class="seg-btn" data-persona="balanced" role="radio" aria-checked="false">Balanced</button>
+          <button type="button" class="seg-btn active" data-persona="coder" role="radio" aria-checked="true">&lt;/&gt; Code</button>
+          <button type="button" class="seg-btn" data-persona="tutor" role="radio" aria-checked="false">Tutor</button>
+          <button type="button" class="seg-btn" data-persona="brief" role="radio" aria-checked="false">Brief</button>
         </div>
       </div>
 

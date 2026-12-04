@@ -66,6 +66,9 @@
   }
 
   async function iterateSseEvents(response, onEvent, onActivity) {
+    if (!response.body) {
+      throw new Error("Streaming response body unavailable.");
+    }
     const reader = response.body.getReader();
     const decoder = new TextDecoder("utf-8");
     let buffer = "";
@@ -202,21 +205,30 @@
 
       await iterateSseEvents(response, (raw) => {
         if (!raw || raw === "[DONE]") return;
+        let payload;
         try {
-          const payload = JSON.parse(raw);
-          const parts = payload?.candidates?.[0]?.content?.parts || [];
-          for (const part of parts) {
-            if (typeof part.text === "string" && part.text) {
-              onChunk(part.text);
-            } else if (part.executableCode?.code) {
-              const lang = (part.executableCode.language || "python").toLowerCase();
-              onChunk(`\n\`\`\`${lang}\n${part.executableCode.code.trimEnd()}\n\`\`\`\n`);
-            } else if (part.codeExecutionResult?.output) {
-              onChunk(`\n**Execution output:**\n\`\`\`text\n${part.codeExecutionResult.output.trimEnd()}\n\`\`\`\n`);
-            }
-          }
+          payload = JSON.parse(raw);
         } catch {
           // Skip partial keep-alive chunk
+          return;
+        }
+        if (payload?.error?.message) {
+          throw new Error(payload.error.message);
+        }
+        if (payload?.promptFeedback?.blockReason) {
+          throw new Error(`Response blocked (${payload.promptFeedback.blockReason})`);
+        }
+        const parts = payload?.candidates?.[0]?.content?.parts || [];
+        for (const part of parts) {
+          if (part.thought) continue;
+          if (typeof part.text === "string" && part.text) {
+            onChunk(part.text);
+          } else if (part.executableCode?.code) {
+            const lang = (part.executableCode.language || "python").toLowerCase();
+            onChunk(`\n\`\`\`${lang}\n${part.executableCode.code.trimEnd()}\n\`\`\`\n`);
+          } else if (part.codeExecutionResult?.output) {
+            onChunk(`\n**Execution output:**\n\`\`\`text\n${part.codeExecutionResult.output.trimEnd()}\n\`\`\`\n`);
+          }
         }
       }, () => guard.touch());
     } finally {
@@ -297,17 +309,22 @@
 
       await iterateSseEvents(response, (raw) => {
         if (!raw || raw === "[DONE]") return;
+        let payload;
         try {
-          const payload = JSON.parse(raw);
-          const delta = payload?.choices?.[0]?.delta?.content;
-          if (typeof delta === "string" && delta) {
-            onChunk(delta);
-          } else if (Array.isArray(delta)) {
-            const textChunk = delta.map((d) => d?.text || "").join("");
-            if (textChunk) onChunk(textChunk);
-          }
+          payload = JSON.parse(raw);
         } catch {
           // Ignore keepalive frames
+          return;
+        }
+        if (payload?.error?.message) {
+          throw new Error(payload.error.message);
+        }
+        const delta = payload?.choices?.[0]?.delta?.content;
+        if (typeof delta === "string" && delta) {
+          onChunk(delta);
+        } else if (Array.isArray(delta)) {
+          const textChunk = delta.map((d) => d?.text || "").join("");
+          if (textChunk) onChunk(textChunk);
         }
       }, () => guard.touch());
     } finally {
@@ -383,16 +400,21 @@
 
       await iterateSseEvents(response, (raw) => {
         if (!raw || raw === "[DONE]") return;
+        let payload;
         try {
-          const payload = JSON.parse(raw);
-          if (payload?.type === "content_block_delta" && payload?.delta?.type === "text_delta") {
-            const text = payload.delta.text;
-            if (typeof text === "string" && text) {
-              onChunk(text);
-            }
-          }
+          payload = JSON.parse(raw);
         } catch {
           // Ignore non-JSON frames
+          return;
+        }
+        if (payload?.type === "error") {
+          throw new Error(payload?.error?.message || "Anthropic streaming error.");
+        }
+        if (payload?.type === "content_block_delta" && payload?.delta?.type === "text_delta") {
+          const text = payload.delta.text;
+          if (typeof text === "string" && text) {
+            onChunk(text);
+          }
         }
       }, () => guard.touch());
     } finally {
@@ -568,16 +590,26 @@
       return m ? { mimeType: m[1], data: m[2] } : null;
     }
 
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(imageUrl);
+    } catch {
+      return null;
+    }
+    if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+      return null;
+    }
+
     const guard = linkAbortSignal(null, 15000);
     try {
-      const res = await fetch(imageUrl, { signal: guard.signal });
+      const res = await fetch(parsedUrl.href, { signal: guard.signal });
       if (!res.ok) return null;
       const blob = await res.blob();
       if (blob.size > 8 * 1024 * 1024) return null;
       const mimeType = blob.type && blob.type.startsWith("image/") ? blob.type : "image/png";
       const buf = new Uint8Array(await blob.arrayBuffer());
       let bin = "";
-      const chunk = 0x8000;
+      const chunk = 0x4000;
       for (let i = 0; i < buf.length; i += chunk) {
         bin += String.fromCharCode(...buf.subarray(i, i + chunk));
       }

@@ -140,6 +140,30 @@ assert.strictEqual(C.computeSiteAllowed("example.org", "allow", "github.com"), f
 assert.strictEqual(C.computeSiteAllowed("mail.google.com", "block", "mail.google.com"), false);
 assert.strictEqual(C.isLocalhostUrl("http://localhost:11434/v1"), true);
 assert.strictEqual(C.isLocalhostUrl("https://api.openai.com/v1"), false);
+
+const neonSupport = C.getReasoningSupport("gemini", "gemini-4-neon");
+assert.strictEqual(neonSupport.supported, true);
+assert.ok(neonSupport.levels.includes("xhigh"));
+
+const carbonSupport = C.getReasoningSupport("gemini", "gemini-4-carbon");
+assert.strictEqual(carbonSupport.supported, true);
+assert.strictEqual(carbonSupport.levels.includes("xhigh"), false);
+
+const argonSupport = C.getReasoningSupport("gemini", "gemini-4-argon");
+assert.strictEqual(argonSupport.supported, true);
+assert.strictEqual(argonSupport.levels.includes("xhigh"), false);
+
+const g25Support = C.getReasoningSupport("gemini", "gemini-2.5-pro");
+assert.strictEqual(g25Support.supported, true);
+
+const downgraded = C.resolveReasoningLevel({
+  provider: "gemini",
+  models: { gemini: "gemini-4-carbon" },
+  reasoningLevel: "xhigh",
+  reasoningByModel: { "gemini-4-carbon": "xhigh" }
+});
+assert.strictEqual(downgraded, "high");
+
 console.log("NODE_CONFIG_OK");
 """
         proc = subprocess.run([node_bin, "-e", script], cwd=REPO, capture_output=True, text=True, check=True)

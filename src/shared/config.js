@@ -138,6 +138,7 @@
 
   const REASONING_LEVELS = {
     auto: { id: "auto", label: "Auto", shortLabel: "Auto" },
+    minimal: { id: "minimal", label: "Minimal", shortLabel: "Min" },
     low: { id: "low", label: "Low", shortLabel: "Low" },
     medium: { id: "medium", label: "Medium", shortLabel: "Med" },
     high: { id: "high", label: "High", shortLabel: "High" },
@@ -312,10 +313,16 @@
     const p = String(provider || "").toLowerCase();
     const m = String(modelId || "").trim();
     if (p === "gemini") {
-      if (/^gemini-4/i.test(m)) {
+      if (/^gemini-4-(neon|hydrogen)/i.test(m)) {
         return { supported: true, levels: ["auto", "low", "medium", "high", "xhigh"] };
       }
-      if (/^gemini-3/i.test(m)) {
+      if (/^gemini-4/i.test(m)) {
+        return { supported: true, levels: ["auto", "low", "medium", "high"] };
+      }
+      if (/^(gemini-3\.5-flash-lite|gemini-3\.6-flash|gemini-3-flash-preview|gemini-3\.1-flash-lite)/i.test(m)) {
+        return { supported: true, levels: ["auto", "minimal", "low", "medium", "high"] };
+      }
+      if (/^(gemini-3|gemini-2\.5)/i.test(m)) {
         return { supported: true, levels: ["auto", "low", "medium", "high"] };
       }
       return { supported: false, levels: [] };

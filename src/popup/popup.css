@@ -9,16 +9,17 @@ html[data-theme="dark"] {
   --surface-pill: #232328;
   --surface-keycap: #232328;
   --divider: rgba(255, 255, 255, 0.08);
-  --focus-ring: rgba(255, 255, 255, 0.16);
+  --focus-ring: rgba(255, 255, 255, 0.42);
   --switch-off: #27272A;
   --thumb-bg: #F4F4F5;
   --text: #EDEDEF;
   --text-secondary: #8A8A93;
-  --text-muted: #6E6E77;
+  --text-muted: #85858F;
   --cta-bg: #F4F4F5;
   --cta-hover: #FFFFFF;
   --cta-text: #111113;
   --sage: #34D399;
+  --sage-text: #34D399;
   --amber: #E5A93C;
   --danger: #F87171;
   --sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -33,16 +34,17 @@ html[data-theme="light"] {
   --surface-pill: #FFFFFF;
   --surface-keycap: #E4E4E9;
   --divider: rgba(24, 24, 27, 0.09);
-  --focus-ring: rgba(24, 24, 27, 0.20);
+  --focus-ring: rgba(24, 24, 27, 0.42);
   --switch-off: #D4D4D8;
   --thumb-bg: #FFFFFF;
   --text: #18181B;
   --text-secondary: #52525B;
-  --text-muted: #71717A;
+  --text-muted: #5C5C66;
   --cta-bg: #18181B;
   --cta-hover: #27272A;
   --cta-text: #FAFAFA;
   --sage: #10B981;
+  --sage-text: #047857;
   --amber: #D97706;
   --danger: #DC2626;
 }
@@ -473,8 +475,8 @@ body {
 }
 
 .sync-btn {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border: none;
   border-radius: 5px;
   background: transparent;
@@ -585,6 +587,7 @@ body {
 
 .ghost-select.mini {
   min-width: 0;
+  min-height: 24px;
   height: auto;
   background: transparent;
   font-size: 11.5px;
@@ -657,7 +660,7 @@ body {
 }
 
 .conn-status.ok {
-  color: var(--sage);
+  color: var(--sage-text);
 }
 
 .conn-status.warn {
@@ -678,6 +681,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 24px;
   font-size: 12px;
   color: var(--text-secondary);
   cursor: pointer;
@@ -750,4 +754,38 @@ body {
   gap: 5px;
   font-size: 11px;
   color: var(--text-muted);
+}
+
+.icon-btn:focus-visible,
+.action-tile:focus-visible,
+.seg-btn:focus-visible,
+.field-icon-btn:focus-visible,
+.mini-pill:focus-visible,
+.sync-btn:focus-visible,
+.tonal-btn:focus-visible,
+.cta-btn:focus-visible,
+.advanced-summary:focus-visible,
+.tonal-input:focus-visible,
+.tonal-select:focus-visible,
+.tonal-textarea:focus-visible,
+.ghost-select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+
+  .sync-btn.spinning svg {
+    animation: none;
+  }
 }

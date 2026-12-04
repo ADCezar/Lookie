@@ -13,10 +13,32 @@ async function loadSettings() {
 
 async function saveSettings(partial) {
   const current = await loadSettings();
-  const next = globalThis.LookieConfig.mergeSettings({ ...current, ...partial });
+  const patch = partial && typeof partial === "object" ? partial : {};
+  const mergedRaw = {
+    ...current,
+    ...patch,
+    apiKeys: patch.apiKeys ? { ...current.apiKeys, ...patch.apiKeys } : current.apiKeys,
+    models: patch.models ? { ...current.models, ...patch.models } : current.models,
+    fetchedModels: patch.fetchedModels ? { ...current.fetchedModels, ...patch.fetchedModels } : current.fetchedModels,
+    reasoningByModel: patch.reasoningByModel ? { ...current.reasoningByModel, ...patch.reasoningByModel } : current.reasoningByModel
+  };
+  const next = globalThis.LookieConfig.mergeSettings(mergedRaw);
   await chrome.storage.local.set({ [STORAGE_KEY]: next });
   await syncBadge(next.enabled);
   return next;
+}
+
+async function broadcastSettings(cfg) {
+  try {
+    const tabs = await chrome.tabs.query({});
+    for (const t of tabs) {
+      if (t.id) {
+        chrome.tabs.sendMessage(t.id, { type: "SETTINGS_UPDATED", settings: cfg }).catch(() => {});
+      }
+    }
+  } catch {
+    // Ignore tab query errors
+  }
 }
 
 async function syncBadge(enabled) {
@@ -42,16 +64,17 @@ async function dispatchToActiveTab(message) {
 
 function registerContextMenus() {
   chrome.contextMenus.removeAll(() => {
+    void chrome.runtime.lastError;
     chrome.contextMenus.create({
       id: "lookie-ask-selection",
       title: "Ask Lookie about selection",
       contexts: ["selection"]
-    });
+    }, () => void chrome.runtime.lastError);
     chrome.contextMenus.create({
       id: "lookie-ask-image",
       title: "Ask Lookie about image",
       contexts: ["image"]
-    });
+    }, () => void chrome.runtime.lastError);
   });
 }
 
@@ -94,6 +117,12 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         type: "ASK_IMAGE",
         image: img
       }).catch(() => {});
+    } else {
+      chrome.tabs.sendMessage(tab.id, {
+        type: "NOTICE",
+        tone: "warn",
+        text: "Couldn't load image (cross-origin restriction or file over 8 MB). Use Screen Snip (Alt+A) instead."
+      }).catch(() => {});
     }
   }
 });
@@ -134,7 +163,8 @@ chrome.runtime.onConnect.addListener((port) => {
 
     if (msg.type !== "START") return;
     if (activeAbort) activeAbort.abort();
-    activeAbort = new AbortController();
+    const controller = new AbortController();
+    activeAbort = controller;
 
     try {
       const storedCfg = await loadSettings();
@@ -162,48 +192,63 @@ chrome.runtime.onConnect.addListener((port) => {
         cfg: effectiveCfg,
         messages: msg.messages || [],
         pageMeta: msg.pageMeta || {},
-        signal: activeAbort.signal,
+        signal: controller.signal,
         onChunk: (delta) => {
           chunkCount++;
           safePost({ type: "CHUNK", text: delta });
         }
       });
 
-      if (chunkCount === 0 && !activeAbort.signal.aborted) {
+      if (chunkCount === 0 && !controller.signal.aborted) {
         safePost({ type: "ERROR", error: "The model returned an empty response." });
         return;
       }
       safePost({ type: "DONE" });
     } catch (err) {
-      if (activeAbort?.signal?.aborted || err?.name === "AbortError") {
+      if (controller.signal.aborted || err?.name === "AbortError") {
         safePost({ type: "ABORTED" });
       } else {
         safePost({ type: "ERROR", error: err?.message || "Streaming request failed." });
       }
     } finally {
-      activeAbort = null;
+      if (activeAbort === controller) {
+        activeAbort = null;
+      }
     }
   });
 });
 
 chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
+  if (sender?.id && sender.id !== chrome.runtime.id) return false;
   if (!req || typeof req !== "object") return false;
 
   if (req.type === "GET_SETTINGS") {
-    loadSettings().then((cfg) => sendResponse({ ok: true, settings: cfg }));
+    loadSettings()
+      .then((cfg) => sendResponse({ ok: true, settings: cfg }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message || "Failed to load settings." }));
     return true;
   }
 
   if (req.type === "SET_ENABLED") {
-    saveSettings({ enabled: Boolean(req.enabled) }).then(async (cfg) => {
-      const tabs = await chrome.tabs.query({});
-      for (const t of tabs) {
-        if (t.id) {
-          chrome.tabs.sendMessage(t.id, { type: "SETTINGS_UPDATED", settings: cfg }).catch(() => {});
-        }
-      }
-      sendResponse({ ok: true, settings: cfg });
-    });
+    saveSettings({ enabled: Boolean(req.enabled) })
+      .then(async (cfg) => {
+        await broadcastSettings(cfg);
+        sendResponse({ ok: true, settings: cfg });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || "Failed to update enabled state." }));
+    return true;
+  }
+
+  if (req.type === "UPDATE_SETTINGS") {
+    const patch = req.settings && typeof req.settings === "object"
+      ? req.settings
+      : (req.partial && typeof req.partial === "object" ? req.partial : {});
+    saveSettings(patch)
+      .then(async (cfg) => {
+        await broadcastSettings(cfg);
+        sendResponse({ ok: true, settings: cfg });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err?.message || "Failed to save settings." }));
     return true;
   }
 
@@ -212,13 +257,6 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
     chrome.tabs.captureVisibleTab(windowId, { format: "png" })
       .then((dataUrl) => sendResponse({ ok: true, dataUrl }))
       .catch((err) => sendResponse({ ok: false, error: err?.message || "Capture failed" }));
-    return true;
-  }
-
-  if (req.type === "FETCH_IMAGE_B64") {
-    globalThis.LookieProviders.fetchImageAsBase64(req.url)
-      .then((image) => sendResponse({ ok: Boolean(image), image }))
-      .catch(() => sendResponse({ ok: false, image: null }));
     return true;
   }
 

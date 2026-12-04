@@ -223,7 +223,9 @@
     const metaDesc = document.querySelector('meta[name="description"]')?.getAttribute("content")?.trim() || "";
     const selection = (window.getSelection?.()?.toString() || "").trim().slice(0, 1200);
     const charCount = markdown.length;
-    const kbLabel = charCount >= 1024 ? (charCount / 1024).toFixed(1) + " KB" : Math.max(1, Math.round(charCount / 102.4) / 10).toFixed(1) + " KB";
+    const kbLabel = charCount === 0
+      ? "0.0 KB"
+      : Math.max(0.1, charCount / 1024).toFixed(1) + " KB";
 
     return {
       title: document.title || "",
@@ -495,6 +497,12 @@
     if (verb === "fill") {
       const nextStr = step.value === undefined || step.value === null ? "" : String(step.value);
       if (tag === "input" || tag === "textarea") {
+        if (tag === "input") {
+          const inputType = (el.getAttribute("type") || "text").toLowerCase();
+          if (["checkbox", "radio", "button", "submit", "reset", "image", "file", "range", "color"].includes(inputType)) {
+            return { status: "skipped", detail: "Not a text input" };
+          }
+        }
         const prevValue = el.value;
         el.focus?.();
         setNativeValue(el, nextStr);

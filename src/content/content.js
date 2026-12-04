@@ -96,14 +96,15 @@
       --surface-hover: #202024;
       --surface-pill: #232328;
       --divider: rgba(255, 255, 255, 0.08);
-      --focus-ring: rgba(255, 255, 255, 0.16);
+      --focus-ring: rgba(255, 255, 255, 0.42);
       --text: #EDEDEF;
       --text-secondary: #8A8A93;
-      --text-muted: #6E6E77;
+      --text-muted: #85858F;
       --cta-bg: #F4F4F5;
       --cta-hover: #FFFFFF;
       --cta-text: #111113;
       --sage: #34D399;
+      --sage-text: #34D399;
       --amber: #E5A93C;
       --danger: #F87171;
       --code-bg: #161619;
@@ -122,14 +123,15 @@
       --surface-hover: #E7E7EC;
       --surface-pill: #FFFFFF;
       --divider: rgba(24, 24, 27, 0.09);
-      --focus-ring: rgba(24, 24, 27, 0.2);
+      --focus-ring: rgba(24, 24, 27, 0.42);
       --text: #18181B;
       --text-secondary: #52525B;
-      --text-muted: #71717A;
+      --text-muted: #5C5C66;
       --cta-bg: #18181B;
       --cta-hover: #27272A;
       --cta-text: #FAFAFA;
       --sage: #10B981;
+      --sage-text: #047857;
       --amber: #D97706;
       --danger: #DC2626;
       --code-bg: #F4F4F6;
@@ -427,8 +429,8 @@
     }
 
     .lk-history-del {
-      width: 22px;
-      height: 22px;
+      width: 24px;
+      height: 24px;
       border: none;
       border-radius: 5px;
       background: transparent;
@@ -440,7 +442,7 @@
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
-      opacity: 0.7;
+      opacity: 0.78;
     }
 
     .lk-history-del:hover {
@@ -851,7 +853,7 @@
       font-family: inherit;
       font-size: 11px;
       font-weight: 500;
-      height: 21px;
+      height: 24px;
       padding: 0 8px;
       cursor: pointer;
     }
@@ -862,7 +864,7 @@
     }
 
     .lk-code-btn-insert {
-      color: var(--sage);
+      color: var(--sage-text);
     }
 
     .lk-code-pre {
@@ -1075,7 +1077,7 @@
     }
 
     .lk-step-status.applied {
-      color: var(--sage);
+      color: var(--sage-text);
     }
 
     .lk-step-status.skipped {
@@ -1140,8 +1142,9 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
+      row-gap: 5px;
       margin-bottom: 8px;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
     }
 
     .lk-ctx-left,
@@ -1292,7 +1295,7 @@
       font-family: var(--mono);
       font-size: 11.5px;
       font-weight: 600;
-      color: var(--sage);
+      color: var(--sage-text);
       flex-shrink: 0;
     }
 
@@ -1516,6 +1519,91 @@
       font-size: 10.5px;
       white-space: nowrap;
     }
+
+    .lk-notice {
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--divider);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 11.5px;
+      line-height: 1.4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .lk-notice.warn {
+      color: var(--amber);
+    }
+
+    .lk-notice.err {
+      color: var(--danger);
+    }
+
+    .lk-notice-close {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .lk-notice-close:hover {
+      background: var(--surface-pill);
+      color: var(--text);
+    }
+
+    .lk-icon-btn:focus-visible,
+    .lk-history-clear:focus-visible,
+    .lk-history-item:focus-visible,
+    .lk-history-del:focus-visible,
+    .lk-pill-trigger:focus-visible,
+    .lk-pill-opt:focus-visible,
+    .lk-mini-action:focus-visible,
+    .lk-quick-tile:focus-visible,
+    .lk-code-btn:focus-visible,
+    .lk-action-btn:focus-visible,
+    .lk-ctx-pill:focus-visible,
+    .lk-slash-item:focus-visible,
+    .lk-att-rm:focus-visible,
+    .lk-send-btn:focus-visible,
+    .lk-bubble-cta:focus-visible,
+    .lk-bubble-btn:focus-visible,
+    .lk-notice-close:focus-visible,
+    .lk-link:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lk-drawer,
+      .lk-icon-btn,
+      .lk-history-clear,
+      .lk-history-item,
+      .lk-pill-trigger,
+      .lk-mini-action,
+      .lk-quick-tile,
+      .lk-action-step,
+      .lk-action-btn,
+      .lk-ctx-pill,
+      .lk-composer,
+      .lk-send-btn,
+      .lk-bubble-btn {
+        transition: none !important;
+      }
+
+      .lk-pulse-dot {
+        animation: none !important;
+      }
+    }
   `;
 
   shadow.appendChild(styleEl);
@@ -1572,7 +1660,7 @@
   const btnHdrTheme = makeIconBtn(ICONS.moon, "Toggle theme", async () => {
     settings.theme = settings.theme === "dark" ? "light" : "dark";
     applyTheme();
-    await persistSettings();
+    await persistSettings({ theme: settings.theme });
   });
   const btnHdrClose = makeIconBtn(ICONS.close, "Close drawer (Esc)", () => closeDrawer());
   hActions.append(btnHdrNew, btnHdrHistory, btnHdrSnip, btnHdrExport, btnHdrTheme, btnHdrClose);
@@ -1612,6 +1700,8 @@
   historyHead.append(historyTitleWrap, historyHeadBtns);
 
   const historySearch = document.createElement("input");
+  historySearch.id = "lk-history-search";
+  historySearch.name = "lk-history-search";
   historySearch.type = "text";
   historySearch.className = "lk-history-search";
   historySearch.placeholder = "Filter chats...";
@@ -1633,8 +1723,11 @@
 
   const openMenus = [];
   function closeAllMenus(exceptMenu) {
-    for (const m of openMenus) {
-      if (m !== exceptMenu) m.classList.add("hidden");
+    for (const entry of openMenus) {
+      if (entry.menu !== exceptMenu) {
+        entry.menu.classList.add("hidden");
+        entry.btn.setAttribute("aria-expanded", "false");
+      }
     }
   }
 
@@ -1655,6 +1748,7 @@
     if (opts?.tooltip) btn.title = opts.tooltip;
     btn.setAttribute("aria-label", ariaLabel);
     btn.setAttribute("aria-haspopup", "listbox");
+    btn.setAttribute("aria-expanded", "false");
 
     if (opts?.icon) {
       const iconSpan = document.createElement("span");
@@ -1674,10 +1768,15 @@
     const menu = document.createElement("div");
     menu.className = "lk-pill-menu hidden" + (opts?.upRight ? " up-right" : "");
     menu.setAttribute("role", "listbox");
-    openMenus.push(menu);
+    openMenus.push({ menu, btn });
 
     let items = [];
     let currentValue = "";
+
+    const syncTriggerLabel = (visibleLabel) => {
+      textSpan.textContent = visibleLabel || "";
+      btn.setAttribute("aria-label", visibleLabel ? `${ariaLabel}: ${visibleLabel}` : ariaLabel);
+    };
 
     const renderMenu = () => {
       while (menu.firstChild) menu.removeChild(menu.firstChild);
@@ -1692,6 +1791,8 @@
         const optBtn = document.createElement("button");
         optBtn.type = "button";
         optBtn.className = "lk-pill-opt" + (item.value === currentValue ? " active" : "");
+        optBtn.setAttribute("role", "option");
+        optBtn.setAttribute("aria-selected", String(item.value === currentValue));
         const lbl = document.createElement("span");
         lbl.textContent = item.label;
         const dot = document.createElement("span");
@@ -1699,22 +1800,36 @@
         optBtn.append(lbl, dot);
         optBtn.addEventListener("click", async () => {
           currentValue = item.value;
-          textSpan.textContent = item.shortLabel || item.label;
+          const nextLabel = item.shortLabel || item.label;
+          syncTriggerLabel(nextLabel);
           menu.classList.add("hidden");
+          btn.setAttribute("aria-expanded", "false");
           renderMenu();
           await onChange(currentValue);
         });
         menu.appendChild(optBtn);
         if (item.value === currentValue) activeLabel = item.shortLabel || item.label;
       }
-      textSpan.textContent = activeLabel || "";
+      syncTriggerLabel(activeLabel || "");
     };
 
     btn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const willOpen = menu.classList.contains("hidden");
       closeAllMenus();
-      if (willOpen) menu.classList.remove("hidden");
+      if (willOpen) {
+        menu.classList.remove("hidden");
+        btn.setAttribute("aria-expanded", "true");
+      }
+    });
+
+    wrap.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !menu.classList.contains("hidden")) {
+        ev.stopPropagation();
+        menu.classList.add("hidden");
+        btn.setAttribute("aria-expanded", "false");
+        btn.focus();
+      }
     });
 
     wrap.append(btn, menu);
@@ -1735,7 +1850,7 @@
   const providerPill = makeSelectPill("Active provider", async (val) => {
     settings.provider = val;
     syncModelControls();
-    await persistSettings();
+    await persistSettings({ provider: val });
   }, { menuTitle: "Provider", tooltip: "Switch AI provider" });
   providerPill.setOptions(
     ["gemini", "openai", "anthropic", "custom"].map((pid) => ({
@@ -1749,7 +1864,7 @@
     settings.models[settings.provider] = val;
     settings.customModel = "";
     syncTuningPills();
-    await persistSettings();
+    await persistSettings({ models: { [settings.provider]: val }, customModel: "" });
   }, { menuTitle: "Model", tooltip: "Switch active model" });
 
   modelControls.append(providerPill.wrap, modelPill.wrap);
@@ -1765,6 +1880,35 @@
   btnReadIde.addEventListener("click", () => attachEditorCode());
 
   subbar.append(modelControls, btnReadIde);
+
+  // Notice Banner
+  const noticeBar = document.createElement("div");
+  noticeBar.className = "lk-notice hidden";
+  noticeBar.setAttribute("role", "status");
+  noticeBar.setAttribute("aria-live", "polite");
+  const noticeText = document.createElement("span");
+  const noticeClose = document.createElement("button");
+  noticeClose.type = "button";
+  noticeClose.className = "lk-notice-close";
+  noticeClose.setAttribute("aria-label", "Dismiss notice");
+  noticeClose.appendChild(svgEl(ICONS.close));
+  let noticeTimer = null;
+  function hideDrawerNotice() {
+    if (noticeTimer) {
+      clearTimeout(noticeTimer);
+      noticeTimer = null;
+    }
+    noticeBar.classList.add("hidden");
+  }
+  function showDrawerNotice(text, tone) {
+    if (!text) return;
+    noticeText.textContent = text;
+    noticeBar.className = "lk-notice" + (tone ? " " + tone : "");
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(hideDrawerNotice, 5500);
+  }
+  noticeClose.addEventListener("click", hideDrawerNotice);
+  noticeBar.append(noticeText, noticeClose);
 
   // Thread Container
   const thread = document.createElement("div");
@@ -1797,13 +1941,13 @@
   const pagePill = makeCtxPill("btn-toggle-page", ICONS.globe, "Page", async () => {
     settings.includePageContext = !settings.includePageContext;
     syncContextPills();
-    await persistSettings();
+    await persistSettings({ includePageContext: settings.includePageContext });
   });
 
   const actionsPill = makeCtxPill("btn-toggle-actions", ICONS.pointer, "Actions", async () => {
     settings.enablePageActions = !settings.enablePageActions;
     syncContextPills();
-    await persistSettings();
+    await persistSettings({ enablePageActions: settings.enablePageActions });
   });
 
   const ctxLeft = document.createElement("div");
@@ -1817,7 +1961,7 @@
     "Verbosity — detail level",
     async (val) => {
       settings.detailLevel = val;
-      await persistSettings();
+      await persistSettings({ detailLevel: val });
     },
     { id: "pill-detail", tuning: true, upRight: true, icon: ICONS.alignLeft, tooltip: "Verbosity — response detail level", menuTitle: "Verbosity" }
   );
@@ -1832,7 +1976,10 @@
       const activeModel = C.resolveActiveModel(settings);
       settings.reasoningByModel = { ...(settings.reasoningByModel || {}), [activeModel]: val };
       settings.reasoningLevel = val;
-      await persistSettings();
+      await persistSettings({
+        reasoningLevel: val,
+        reasoningByModel: { [activeModel]: val }
+      });
     },
     { id: "pill-reasoning", tuning: true, upRight: true, icon: ICONS.cpu, tooltip: "Reasoning — model thinking effort", menuTitle: "Reasoning" }
   );
@@ -1853,6 +2000,8 @@
   composer.className = "lk-composer";
 
   const textarea = document.createElement("textarea");
+  textarea.id = "lk-message-input";
+  textarea.name = "lk-message-input";
   textarea.className = "lk-textarea";
   textarea.rows = 1;
   textarea.placeholder = "Ask anything, type / for commands, or Ctrl+V image";
@@ -1865,6 +2014,8 @@
   composerTools.className = "lk-composer-tools";
 
   const fileInput = document.createElement("input");
+  fileInput.id = "lk-file-input";
+  fileInput.name = "lk-file-input";
   fileInput.type = "file";
   fileInput.multiple = true;
   fileInput.accept = "image/*,.txt,.md,.py,.js,.ts,.tsx,.json,.c,.cpp,.h,.hpp,.java,.html,.css,.sql,.csv";
@@ -1896,7 +2047,7 @@
   composer.append(textarea, composerBar);
   composerDock.append(slashMenu, contextRow, attTray, composer);
 
-  drawer.append(header, subbar, thread, composerDock, historyPanel);
+  drawer.append(header, subbar, noticeBar, thread, composerDock, historyPanel);
 
   // Floating Selection Bubble
   const bubble = document.createElement("div");
@@ -2277,9 +2428,31 @@
     btnHdrTheme.appendChild(svgEl(mode === "light" ? ICONS.sun : ICONS.moon));
   }
 
-  async function persistSettings() {
-    if (hasExtensionRuntime() && chrome.storage?.local) {
-      await chrome.storage.local.set({ [STORAGE_KEY]: settings });
+  async function persistSettings(partial) {
+    if (!hasExtensionRuntime()) return;
+    const patch = partial && typeof partial === "object" ? partial : {};
+    try {
+      const res = await chrome.runtime.sendMessage({ type: "UPDATE_SETTINGS", partial: patch });
+      if (res?.ok && res.settings) {
+        settings = C.mergeSettings(res.settings);
+        return;
+      }
+    } catch {
+      // Fallback to read-merge-write if service worker is temporarily unavailable
+    }
+    if (chrome.storage?.local) {
+      const raw = await chrome.storage.local.get(STORAGE_KEY);
+      const current = C.mergeSettings(raw?.[STORAGE_KEY]);
+      const merged = C.mergeSettings({
+        ...current,
+        ...patch,
+        apiKeys: patch.apiKeys ? { ...current.apiKeys, ...patch.apiKeys } : current.apiKeys,
+        models: patch.models ? { ...current.models, ...patch.models } : current.models,
+        fetchedModels: patch.fetchedModels ? { ...current.fetchedModels, ...patch.fetchedModels } : current.fetchedModels,
+        reasoningByModel: patch.reasoningByModel ? { ...current.reasoningByModel, ...patch.reasoningByModel } : current.reasoningByModel
+      });
+      settings = merged;
+      await chrome.storage.local.set({ [STORAGE_KEY]: merged });
     }
   }
 
@@ -2443,8 +2616,101 @@
     }
   }
 
-  function renderThread() {
+  let activeStreamMsgId = null;
+  let activeStreamBox = null;
+  let streamRafId = null;
+
+  function renderAssistantMessage(msg, box) {
+    while (box.firstChild) box.removeChild(box.firstChild);
+
+    const meta = document.createElement("div");
+    meta.className = "lk-asst-meta";
+    if (msg.streaming) {
+      const dot = document.createElement("span");
+      dot.className = "lk-pulse-dot";
+      meta.appendChild(dot);
+    }
+    const label = document.createElement("span");
+    label.className = "mono";
+    label.textContent = msg.modelLabel || "Lookie";
+    meta.appendChild(label);
+    box.appendChild(meta);
+
+    if (msg.error) {
+      const errDiv = document.createElement("div");
+      errDiv.className = "lk-error-note";
+      errDiv.textContent = msg.error;
+      box.appendChild(errDiv);
+      return;
+    }
+
+    const parsed = D
+      ? D.parseActionResponse(msg.text || "", msg.streaming)
+      : { cleanText: msg.text || "", actions: [], pendingBlock: false };
+
+    const body = document.createElement("div");
+    body.className = "lk-md-body";
+    M.renderMarkdown(body, parsed.cleanText || (msg.streaming && !parsed.pendingBlock ? "Thinking..." : ""), {
+      hasEditor: editorState.found && !editorState.readOnly,
+      onInsert: (code) => insertCodeToEditor(code),
+      onCopy: (code) => navigator.clipboard?.writeText?.(code)
+    });
+    box.appendChild(body);
+
+    if (parsed.pendingBlock) {
+      const pend = document.createElement("div");
+      pend.className = "lk-pending-actions";
+      pend.textContent = "Preparing page actions...";
+      box.appendChild(pend);
+    }
+
+    if (parsed.actions.length > 0) {
+      box.appendChild(buildActionCard(msg, parsed.actions));
+    }
+  }
+
+  function isThreadNearBottom() {
+    return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+  }
+
+  function flushStreamRender(asstMsg) {
+    if (streamRafId !== null) {
+      cancelAnimationFrame(streamRafId);
+      streamRafId = null;
+    }
+    if (!asstMsg) return;
+    const stick = isThreadNearBottom();
+    if (activeStreamMsgId === asstMsg.id && activeStreamBox && activeStreamBox.isConnected) {
+      renderAssistantMessage(asstMsg, activeStreamBox);
+      if (stick) thread.scrollTop = thread.scrollHeight;
+    } else {
+      renderThread({ forceScroll: stick });
+    }
+  }
+
+  function scheduleStreamRender(asstMsg) {
+    if (typeof requestAnimationFrame !== "function") {
+      flushStreamRender(asstMsg);
+      return;
+    }
+    if (streamRafId !== null) return;
+    streamRafId = requestAnimationFrame(() => {
+      streamRafId = null;
+      const stick = isThreadNearBottom();
+      if (activeStreamMsgId === asstMsg.id && activeStreamBox && activeStreamBox.isConnected) {
+        renderAssistantMessage(asstMsg, activeStreamBox);
+        if (stick) thread.scrollTop = thread.scrollHeight;
+      } else {
+        renderThread({ forceScroll: stick });
+      }
+    });
+  }
+
+  function renderThread(opts) {
+    const stick = opts?.forceScroll === true || isThreadNearBottom();
     while (thread.firstChild) thread.removeChild(thread.firstChild);
+    activeStreamMsgId = null;
+    activeStreamBox = null;
 
     if (!messages.length) {
       const empty = document.createElement("div");
@@ -2478,7 +2744,7 @@
             settings.includePageContext = true;
             settings.enablePageActions = true;
             syncContextPills();
-            await persistSettings();
+            await persistSettings({ includePageContext: true, enablePageActions: true });
             sendUserMessage("Fill the visible interactive form fields cleanly with realistic test values.", "Fill & assist page");
           }
         },
@@ -2562,56 +2828,18 @@
       } else {
         const box = document.createElement("div");
         box.className = "lk-msg-assistant";
-
-        const meta = document.createElement("div");
-        meta.className = "lk-asst-meta";
+        renderAssistantMessage(msg, box);
         if (msg.streaming) {
-          const dot = document.createElement("span");
-          dot.className = "lk-pulse-dot";
-          meta.appendChild(dot);
+          activeStreamMsgId = msg.id;
+          activeStreamBox = box;
         }
-        const label = document.createElement("span");
-        label.className = "mono";
-        label.textContent = msg.modelLabel || "Lookie";
-        meta.appendChild(label);
-        box.appendChild(meta);
-
-        if (msg.error) {
-          const errDiv = document.createElement("div");
-          errDiv.className = "lk-error-note";
-          errDiv.textContent = msg.error;
-          box.appendChild(errDiv);
-        } else {
-          const parsed = D
-            ? D.parseActionResponse(msg.text || "", msg.streaming)
-            : { cleanText: msg.text || "", actions: [], pendingBlock: false };
-
-          const body = document.createElement("div");
-          body.className = "lk-md-body";
-          M.renderMarkdown(body, parsed.cleanText || (msg.streaming && !parsed.pendingBlock ? "Thinking..." : ""), {
-            hasEditor: editorState.found && !editorState.readOnly,
-            onInsert: (code) => insertCodeToEditor(code),
-            onCopy: (code) => navigator.clipboard?.writeText?.(code)
-          });
-          box.appendChild(body);
-
-          if (parsed.pendingBlock) {
-            const pend = document.createElement("div");
-            pend.className = "lk-pending-actions";
-            pend.textContent = "Preparing page actions...";
-            box.appendChild(pend);
-          }
-
-          if (parsed.actions.length > 0) {
-            box.appendChild(buildActionCard(msg, parsed.actions));
-          }
-        }
-
         thread.appendChild(box);
       }
     }
 
-    thread.scrollTop = thread.scrollHeight;
+    if (stick) {
+      thread.scrollTop = thread.scrollHeight;
+    }
   }
 
   function buildActionCard(msg, actions) {
@@ -2748,16 +2976,23 @@
   let latestPageMetrics = { kbLabel: "0.0 KB", domCount: 0 };
 
   function syncContextPills() {
-    if (D) {
-      const ctx = D.extractPageContext(11000);
-      const snap = D.collectInteractiveSnapshot(120);
-      latestPageMetrics = { kbLabel: ctx.kbLabel, domCount: snap.count };
+    if (D && drawerOpen) {
+      if (settings.includePageContext) {
+        latestPageMetrics.kbLabel = D.extractPageContext(11000).kbLabel;
+      }
+      if (settings.enablePageActions) {
+        latestPageMetrics.domCount = D.collectInteractiveSnapshot(120).count;
+      }
     }
-    pagePill.btn.classList.toggle("active", Boolean(settings.includePageContext));
-    pagePill.meta.textContent = settings.includePageContext ? `· ${latestPageMetrics.kbLabel}` : "";
+    const pageOn = Boolean(settings.includePageContext);
+    pagePill.btn.classList.toggle("active", pageOn);
+    pagePill.btn.setAttribute("aria-pressed", String(pageOn));
+    pagePill.meta.textContent = pageOn ? `· ${latestPageMetrics.kbLabel}` : "";
 
-    actionsPill.btn.classList.toggle("active", Boolean(settings.enablePageActions));
-    actionsPill.meta.textContent = settings.enablePageActions ? `· ${latestPageMetrics.domCount}` : "";
+    const actionsOn = Boolean(settings.enablePageActions);
+    actionsPill.btn.classList.toggle("active", actionsOn);
+    actionsPill.btn.setAttribute("aria-pressed", String(actionsOn));
+    actionsPill.meta.textContent = actionsOn ? `· ${latestPageMetrics.domCount}` : "";
   }
 
   const SLASH_COMMANDS = [
@@ -2767,7 +3002,7 @@
       run: async (extra) => {
         settings.includePageContext = true;
         syncContextPills();
-        await persistSettings();
+        await persistSettings({ includePageContext: true });
         const q = extra ? `Summarize this page focusing on: ${extra}` : "Summarize the visible content on this page into concise bullet points.";
         sendUserMessage(q, "/summarize" + (extra ? " " + extra : ""));
       }
@@ -2778,7 +3013,7 @@
       run: async (extra) => {
         settings.includePageContext = true;
         syncContextPills();
-        await persistSettings();
+        await persistSettings({ includePageContext: true });
         const q = extra ? `Explain step by step: ${extra}` : "Explain the main concepts on this page clearly with intuitive examples.";
         sendUserMessage(q, "/explain" + (extra ? " " + extra : ""));
       }
@@ -2789,7 +3024,7 @@
       run: async (extra) => {
         settings.includePageContext = true;
         syncContextPills();
-        await persistSettings();
+        await persistSettings({ includePageContext: true });
         const q = extra ? `Extract structured Markdown (${extra}) from this page.` : "Extract key structured facts, entities, or table rows from this page as Markdown.";
         sendUserMessage(q, "/extract" + (extra ? " " + extra : ""));
       }
@@ -2801,7 +3036,7 @@
         settings.includePageContext = true;
         settings.enablePageActions = true;
         syncContextPills();
-        await persistSettings();
+        await persistSettings({ includePageContext: true, enablePageActions: true });
         const q = extra || "Fill the visible interactive form fields cleanly with realistic test values.";
         sendUserMessage(q, "/fill" + (extra ? " " + extra : ""));
       }
@@ -2821,7 +3056,7 @@
       run: async (extra) => {
         settings.includePageContext = true;
         syncContextPills();
-        await persistSettings();
+        await persistSettings({ includePageContext: true });
         const q = extra ? `Translate: ${extra}` : "Translate the highlighted or primary text on this page clearly into Romanian (or English if already Romanian).";
         sendUserMessage(q, "/translate" + (extra ? " " + extra : ""));
       }
@@ -2961,7 +3196,7 @@
     messages.push(userMsg, asstMsg);
     isStreaming = true;
     updateSendButton();
-    renderThread();
+    renderThread({ forceScroll: true });
     saveCurrentChat();
 
     const historyPayload = messages
@@ -2994,13 +3229,13 @@
         signal: mockStreamAbort.signal,
         onChunk: (delta) => {
           asstMsg.text += delta;
-          renderThread();
+          scheduleStreamRender(asstMsg);
         },
         onDone: () => {
           asstMsg.streaming = false;
           isStreaming = false;
           updateSendButton();
-          renderThread();
+          flushStreamRender(asstMsg);
           saveCurrentChat();
         },
         onError: (err) => {
@@ -3008,7 +3243,7 @@
           asstMsg.error = err;
           isStreaming = false;
           updateSendButton();
-          renderThread();
+          flushStreamRender(asstMsg);
           saveCurrentChat();
         }
       });
@@ -3020,7 +3255,7 @@
       asstMsg.error = "Extension context unavailable. Reload this tab to reconnect.";
       isStreaming = false;
       updateSendButton();
-      renderThread();
+      flushStreamRender(asstMsg);
       saveCurrentChat();
       return;
     }
@@ -3031,20 +3266,20 @@
     port.onMessage.addListener((msg) => {
       if (msg.type === "CHUNK") {
         asstMsg.text += msg.text;
-        renderThread();
+        scheduleStreamRender(asstMsg);
       } else if (msg.type === "DONE") {
         asstMsg.streaming = false;
         isStreaming = false;
         activePort = null;
         updateSendButton();
-        renderThread();
+        flushStreamRender(asstMsg);
         saveCurrentChat();
       } else if (msg.type === "ABORTED") {
         asstMsg.streaming = false;
         isStreaming = false;
         activePort = null;
         updateSendButton();
-        renderThread();
+        flushStreamRender(asstMsg);
         saveCurrentChat();
       } else if (msg.type === "ERROR") {
         asstMsg.streaming = false;
@@ -3052,7 +3287,7 @@
         isStreaming = false;
         activePort = null;
         updateSendButton();
-        renderThread();
+        flushStreamRender(asstMsg);
         saveCurrentChat();
       }
     });
@@ -3063,7 +3298,7 @@
         isStreaming = false;
         activePort = null;
         updateSendButton();
-        renderThread();
+        flushStreamRender(asstMsg);
         saveCurrentChat();
       }
     });
@@ -3099,7 +3334,7 @@
     }
     isStreaming = false;
     updateSendButton();
-    renderThread();
+    flushStreamRender(last);
     saveCurrentChat();
   }
 
@@ -3404,9 +3639,15 @@
 
       // Let compositor clear overlay before visible tab capture
       await new Promise((r) => setTimeout(r, 45));
-      const res = await chrome.runtime.sendMessage({ type: "CAPTURE_SNIP" });
+      let res;
+      try {
+        res = await chrome.runtime.sendMessage({ type: "CAPTURE_SNIP" });
+      } catch (err) {
+        res = { ok: false, error: err?.message };
+      }
       if (!res?.ok || !res.dataUrl) {
         openDrawer();
+        showDrawerNotice("Screen capture requires a browser shortcut or popup click (activeTab). Press Alt+A or click Screen Snip in the toolbar.", "warn");
         return;
       }
 
@@ -3455,6 +3696,7 @@
     if (!ev.altKey || ev.ctrlKey || ev.metaKey) return;
     const key = ev.key.toLowerCase();
     if (key !== "x" && key !== "a") return;
+    if (!isAllowedHere()) return;
     if (Date.now() - lastCommandTrigger < 180) return;
 
     ev.preventDefault();
@@ -3463,26 +3705,33 @@
     if (key === "a") startSnipMode();
   });
 
+  function applyIncomingSettings(rawSettings) {
+    settings = C.mergeSettings(rawSettings);
+    applyTheme();
+    syncModelControls();
+    syncContextPills();
+    if (!isAllowedHere()) {
+      closeDrawer();
+      hideBubble();
+    }
+  }
+
   // Chrome Runtime Messages & Storage Sync
   if (hasExtensionRuntime()) {
     chrome.storage?.local?.get(STORAGE_KEY).then((data) => {
-      settings = C.mergeSettings(data?.[STORAGE_KEY]);
-      applyTheme();
-      syncModelControls();
-      syncContextPills();
+      applyIncomingSettings(data?.[STORAGE_KEY]);
     }).catch(() => {});
+
+    chrome.storage?.onChanged?.addListener((changes, areaName) => {
+      if (areaName === "local" && changes?.[STORAGE_KEY]?.newValue) {
+        applyIncomingSettings(changes[STORAGE_KEY].newValue);
+      }
+    });
 
     chrome.runtime.onMessage.addListener((msg) => {
       if (!msg || typeof msg !== "object") return;
       if (msg.type === "SETTINGS_UPDATED" && msg.settings) {
-        settings = C.mergeSettings(msg.settings);
-        applyTheme();
-        syncModelControls();
-        syncContextPills();
-        if (!isAllowedHere()) {
-          closeDrawer();
-          hideBubble();
-        }
+        applyIncomingSettings(msg.settings);
       } else if (msg.type === "TOGGLE_DRAWER") {
         lastCommandTrigger = Date.now();
         toggleDrawer();
@@ -3503,6 +3752,11 @@
         });
         renderAttachmentTray();
         openDrawer();
+      } else if (msg.type === "NOTICE" && msg.text) {
+        if (isAllowedHere()) {
+          openDrawer();
+          showDrawerNotice(msg.text, msg.tone || "warn");
+        }
       }
     });
   }
